@@ -275,8 +275,10 @@ pub fn run(command: &SavedCommand, timeout: Duration) -> CommandResult {
 fn kill_tree(child: &mut std::process::Child) {
     #[cfg(unix)]
     {
+        // `--` matters: without it some `kill` programs (procps 3.3.17, on Ubuntu 22.04) read the negative group as -1
+        // and kill every process of the user.
         let _ = Command::new("kill")
-            .args(["-KILL", &format!("-{}", child.id())])
+            .args(["-KILL", "--", &format!("-{}", child.id())])
             .status();
     }
     #[cfg(windows)]

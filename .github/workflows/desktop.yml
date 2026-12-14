@@ -33,7 +33,9 @@ jobs:
       - name: Linux build packages
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libasound2-dev
+      # Its own limit, so a test that hangs leaves a log behind.
       - run: cargo test --locked
+        timeout-minutes: 20
       - run: cargo clippy --locked --all-targets -- -D warnings
 
   package:
