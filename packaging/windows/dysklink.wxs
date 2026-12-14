@@ -1,7 +1,8 @@
 <!--
   The Windows installer, built with WiX 4 (see .github/workflows/desktop.yml). Per user, with no admin rights, into
   %LOCALAPPDATA%\DyskLink\DyskLink.exe: the place and the upgrade code of the 1.x installers, so it installs over them
-  and their start-at-login entry keeps working. The upgrade code must never change.
+  and their start-at-login entry keeps working. The upgrade code must never change, and neither should the component
+  GUIDs (WiX can't make them for components with a registry key path and files).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="DyskLink" Manufacturer="DyskLab" Version="$(var.Version)" Language="1033"
@@ -13,7 +14,7 @@
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="INSTALLDIR" Name="DyskLink">
-        <Component Id="App">
+        <Component Id="App" Guid="6bfa3aba-c7d6-4518-975d-3e9ea6fc7e44">
           <File Id="AppExe" Source="$(var.Exe)" Name="DyskLink.exe" />
           <RegistryValue Root="HKCU" Key="Software\DyskLab\DyskLink" Name="app" Type="integer" Value="1" KeyPath="yes" />
           <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
@@ -21,7 +22,7 @@
 
         <!-- The virtual display driver for the second display, installed only when the user asks in the app. -->
         <Directory Id="VddDir" Name="vdd">
-          <Component Id="VddTools">
+          <Component Id="VddTools" Guid="bffd2d83-c373-4ce3-a933-b2eb76c2e345">
             <File Source="$(var.Vdd)\nefconw.exe" />
             <File Source="$(var.Vdd)\nefcon-LICENSE.txt" />
             <File Source="$(var.Vdd)\VirtualDisplayDriver-LICENSE.txt" />
@@ -29,7 +30,7 @@
             <RemoveFolder Id="RemoveVddDir" On="uninstall" />
           </Component>
           <Directory Id="VddDriverDir" Name="VirtualDisplayDriver">
-            <Component Id="VddDriver">
+            <Component Id="VddDriver" Guid="9dd21469-4813-4628-a81e-bf60ee2697c6">
               <File Source="$(var.Vdd)\VirtualDisplayDriver\MttVDD.inf" />
               <File Source="$(var.Vdd)\VirtualDisplayDriver\MttVDD.dll" />
               <File Source="$(var.Vdd)\VirtualDisplayDriver\mttvdd.cat" />
