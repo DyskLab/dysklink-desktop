@@ -1,0 +1,3 @@
+#!/bin/sh
+# Where the 1.x packages put DyskLink. Start-at-login entries made by 1.x still point here.
+exec /usr/bin/dysklink "$@"

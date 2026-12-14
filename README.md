@@ -13,176 +13,146 @@
   <a href="https://buymeacoffee.com/fannydevz"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=000" alt="Buy Me a Coffee"></a>
 </p>
 
-![The island with music](docs/screenshots/03-island-music.png)
+![DyskLink on a PC with a phone paired](docs/screenshots/window.png)
 
-| Resting | Something running |
-| --- | --- |
-| <img src="docs/screenshots/01-island-resting.png" alt="The island at rest"> | <img src="docs/screenshots/02-island-live.png" alt="The island with a timer and music"> |
-
-DyskLink puts the phone's clipboard, files, notifications, screen and camera on your PC, lets the phone control the
-PC, and adds a set of optional tools, each off until you turn it on. It also connects to Macs running
-[DyskLink for Mac](https://github.com/DyskLab/dysklink-mac).
+DyskLink shares the clipboard and files between your PC and your phone, and rings the phone when you can't find it.
+It's a small native app with no runtime to install.
 
 **This is the Windows and Linux app. The phone app is [DyskLink for Android](https://github.com/DyskLab/dysklink-android).**
-You need both to use the phone features. The app's source is in [`desktop/`](desktop); the protocol and connection
-code it shares with the phone app is [`core/`](https://github.com/DyskLab/dysklink-android/tree/main/core) of the
-Android repository, included here as the `android` submodule.
+You need both. Macs use [DyskLink for Mac](https://github.com/DyskLab/dysklink-mac).
 
-> DyskLink is still young, and this first release hasn't been tested on many PCs yet, so expect rough edges.
-> Please report problems in [Issues](https://github.com/DyskLab/dysklink-desktop/issues).
+> **Version 2 is a rewrite in Rust and is still in progress.** So far it covers pairing, the clipboard, files,
+> notifications, finding the phone, the phone's messages, contacts, gallery, files, screen and camera, syncing with a
+> Mac, control of the PC from the phone, commands, the terminal, game keys, this PC's screen on the phone, this PC's
+> sound on the phone, the tools (Todo, water, Pomodoro), and one mouse and keyboard shared with a Mac. The other
+> features of version 1 (the island, the second display) are coming back one at a time. Until version 2 is released, the latest release is
+> version 1. Please report problems in [Issues](https://github.com/DyskLab/dysklink-desktop/issues).
 
 ## Download
 Get the installer for your system from [Releases](https://github.com/DyskLab/dysklink-desktop/releases/latest). You need:
 
-- Windows 10 or 11 (64-bit), or a 64-bit Linux desktop. On Linux, Wayland and X11 both work.
+- Windows 10 or 11 (64-bit), or a 64-bit Linux desktop (glibc 2.35 or later, Wayland or X11).
 - [DyskLink for Android](https://github.com/DyskLab/dysklink-android/releases/latest) 1.5.0 or later on the phone
   (Android 8 or later).
-- The phone and the PC on the same network, or connected by USB.
-
-The installers include their own Java runtime, so nothing else needs to be installed first.
+- The phone and the PC on the same network.
 
 | System | Download | How |
 | --- | --- | --- |
-| Windows | `DyskLink-windows-x64.msi` or `DyskLink-windows-x64-setup.exe` | Run it. |
+| Windows | `DyskLink-windows-x64.msi` | Run it. No administrator rights are needed. |
 | Debian, Ubuntu | `DyskLink-linux-amd64.deb` | `sudo apt install ./DyskLink-linux-amd64.deb` |
 | Fedora, openSUSE | `DyskLink-linux-x86_64.rpm` | `sudo dnf install ./DyskLink-linux-x86_64.rpm` (or `sudo zypper install`) |
-| Other Linux | `DyskLink-linux-x64.tar.gz` | Unpack it and run `DyskLink/bin/DyskLink`. |
+| Other Linux | `DyskLink-linux-x64.tar.gz` | Unpack it and run `DyskLink/dysklink`. |
 
 Then open DyskLink for Android on the same network, choose the PC, and type the 6-digit code the PC shows. After
 that, they connect by themselves.
 
-To update, install the new version over the old one. Pairings and settings are kept. DyskLink looks for a newer
-version once a day, and its Download button opens the installer that suits your system. Nothing is installed by
-itself.
+To update, install the new version over the old one. Version 2 installs over version 1 and keeps its pairings and
+settings, so phones paired before don't need the code again.
 
 ## What it does
-
-**The phone on your PC**
-- Clipboard both ways, text and pictures.
-- Send files both ways, with drag and drop, and a file history.
-- Phone notifications and calls as PC notifications. One-time codes from SMS and notifications get a Copy button.
-- Find your phone: ring it from the PC, even on silent, or ring the PC from the phone.
-- USB mode: with USB debugging on, a plugged-in phone connects through the cable, without Wi-Fi.
-- See and control the phone's screen with the mouse and keyboard, with its sound. Game keys map keyboard keys,
-  joysticks, and mouse aim to spots on the screen, with a profile per game.
-- The phone's camera in its own window, for OBS Window Capture, or as a webcam in Zoom, Meet, or Teams.
-- Photos and videos, SMS conversations, contacts, and files on the phone.
-- Play the phone's sound on the PC (Android 10 or later).
-
-**The PC from your phone**
-- Touchpad and keyboard, media remote, presentation remote, and Stream Deck.
-- Commands and a terminal on the PC. Both are off until you turn them on for each phone.
-- The PC's screen on the phone, with control.
-- The phone as a second display of the PC.
-- Hear the PC's sound on the phone.
-- Barcodes, documents, and voice typing from the phone are typed or saved on the PC.
-- The PC's Todo, Water, and Pomodoro, changed from the phone.
-
-**With a Mac**
-- Clipboard and files between this PC and a Mac running DyskLink for Mac 1.5.0 or later.
-- One mouse and keyboard: the pointer can move between this PC and a Mac in both directions. Turn on "Use this PC's
-  mouse and keyboard on a Mac" or "Let paired computers use their mouse and keyboard here" under Settings, Computers.
-
-**Tools on the PC**
-- Island: an optional notch-style island at the top of the screen with music and lyrics, clipboard, a file shelf,
-  phone notifications and codes, prayer times, weather, Todo, Water, and Pomodoro.
-- Clipboard history (Ctrl+Shift+V), with import from Ditto and CopyQ.
-- Launcher (Alt+Space) for apps, files, DyskLink actions, sums, and emoji.
-- Battery health, cycles, power, and history, with apps using significant energy (an estimate from CPU use).
-- PC care: cleaner, duplicates, uninstall, and startup. Everything removed goes to the Recycle Bin or Trash.
-- Window tidy: put windows in halves, thirds, or quarters, move them between monitors, and save layouts.
-- Keyboard lock (Windows): turn off the PC's own keyboard for 1 minute to 1 hour, or until you unlock it. Unlock with the
-  button in its small window, Ctrl+Alt+Shift+U, the timer, or Commands > Unlock the keyboard on a paired phone.
-- A tray menu you can arrange, light and dark themes, start at login, and a daily check for new versions.
+- Pair a phone with a 6-digit code.
+- Clipboard both ways (text). Text copied on the PC goes to paired phones, unless you turn that off.
+- Send files both ways, with a history: choose them, or drop them on the window. Files from phones are saved in
+  Downloads/DyskLink.
+- Phone notifications and calls as notifications on the PC, from phones that share them.
+- Ring the phone from the PC, even on silent. When the phone rings the PC, it beeps for up to 30 seconds.
+- The phone's battery level in the window.
+- Messages, Contacts, Gallery, and Files tabs for each phone: read and send SMS through the phone, search its
+  contacts by name or number, save photos and videos, and browse its storage to download files (read-only). The
+  phone shares each one only once you turn it on under Phone data for PC in DyskLink there.
+- Screen and Camera tabs: see the phone's screen and tap, swipe, and type on it, or see its camera. The phone asks
+  every time before it shares either.
+- Control this PC from the phone: the touchpad and keyboard, the presentation and media remotes, the Stream Deck's
+  shortcuts, and Scan and Voice typing. Turn it off with "Phones can control this PC". On Wayland the desktop asks
+  once before a phone may use the pointer and keyboard; on Linux, install `playerctl` for the media remote.
+- Commands: save command lines on a phone's Overview, and let that phone run them with a tap. Each phone is off until
+  you turn on "Let <phone> run commands"; a command runs as you, for at most a minute.
+- Game keys on the phone's screen: in the Screen tab, Game keys maps keyboard keys and the mouse to fingers on the
+  phone (taps, joysticks, skill aim, swipes, combos, and aiming with the mouse), with a profile per game. Profiles
+  use the Mac's format, so they import and export both ways. On Wayland, aim by dragging with the right button held.
+- This PC's screen on the phone: turn on "Let phones see this screen" (off until you do), then open PC screen in
+  DyskLink on the phone. It can pick the display, and tap and type while "Phones can control this PC" is on. A
+  notice and a banner with Stop show while it's viewed. On Wayland the desktop's screen sharing portal asks you
+  once to allow it, and GStreamer with its PipeWire plugin turns the stream into pictures (the window shows the
+  install command when they're missing); the first request from the phone only starts the question, so ask again
+  after allowing it.
+- This PC's sound on the phone: turn on "Let phones hear this PC" (off until you do), then open Sound in DyskLink on
+  the phone. What plays on this PC plays on the phone, one phone at a time, with a notice and a banner with Stop. On
+  Linux it needs `parec` (PulseAudio) or `pw-record` (PipeWire); the app shows the install command when both are missing.
+- Tools: Tools in the sidebar has a Pomodoro (its countdown is in the tray), water with a daily goal and reminders
+  between two hours, a Todo list, and a quick note, kept in the data folder as version 1 kept them. Phones see them
+  and change them from DyskLink, as with a Mac.
+- Terminal: let a phone open a shell on this PC with "Let <phone> open a terminal" (off until you turn it on).
+  It runs as you: PowerShell on Windows, your login shell on Linux. "End" closes every open terminal.
+- Document scans from the phone go to Documents/DyskLink/Scans, and a PDF opens.
+- Sync with other computers (off until you turn it on): Macs and other PCs with DyskLink on the same network show
+  up in the list. Pair once by typing the code the other one shows; then copied text and pictures go both ways, and
+  you can send files and ring each other. Neither computer can control the other.
+- Authenticator: 2FA codes (TOTP) from an `otpauth://` link, a secret key, a QR code in a picture or on the clipboard, or a Google Authenticator export. Codes are kept encrypted, with the key in Windows Credential Manager or the Linux Secret Service (the window says what to install when it's missing). "Sync authenticator codes" is off until you turn it on, and then shares codes with your other paired devices that turned it on; any of them can remove a lost device, which then deletes its codes. Backups are password-protected `.dysklink-2fa` files.
+- USB: plug the phone in with USB debugging on, and it uses the cable instead of Wi-Fi (through `adb reverse`).
+  DyskLink uses the adb it finds (Android SDK, your system's package, or PATH), or downloads Google's platform tools
+  once, at your click.
+- A tray icon: closing the window keeps DyskLink reachable. Start at login, in the tray.
+- When phones can't reach the PC because of the firewall or a Public network, DyskLink says what to change.
+- A daily check for a newer version. Download opens the installer for your system; nothing installs by itself.
 
 ## Windows notes
 - **SmartScreen:** the installer isn't signed by a known publisher, so Windows may warn about it. Choose
   **More info > Run anyway**.
-- **Firewall:** allow DyskLink through Windows Firewall on private networks. If phones can't find the PC, DyskLink
-  says so and points to Windows Security, Firewall & network protection.
-- **Webcam:** using the phone as a webcam in other apps installs **DyskLink Camera**, a camera driver, once with
-  administrator permission. Video apps then list DyskLink Camera.
-- **Second display:** experimental. It needs a one-time install of the
-  [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) with administrator permission,
-  which DyskLink offers when you turn it on.
-- **USB:** some phones need their maker's USB driver. DyskLink finds `adb`, or downloads it from Google when you ask.
+- **Firewall:** allow DyskLink through Windows Firewall on private networks, or phones can't find the PC. DyskLink
+  points to the setting, and tells you when the network is set to Public.
+- **USB:** some phones need the maker's USB driver (the Google USB Driver for Pixel phones) before adb sees them.
 
 ## Linux notes
-DyskLink works on Wayland and X11. When something needs a package, a permission, or a desktop setting, DyskLink
-shows what to install or allow, with the command to run, only when it applies.
-
-- **Mouse and keyboard from the phone or a Mac:** on Wayland, the desktop asks for permission once (remote desktop
-  portal). Sway and Hyprland use uinput instead, which needs a udev rule that DyskLink shows.
-- **The PC's screen on the phone:** on Wayland, the desktop asks once which screen to share. It needs GStreamer with
-  its PipeWire plugin.
-- **Webcam:** the phone's camera as a system webcam needs the `v4l2loopback` kernel module (`v4l2loopback-dkms` on
-  Debian, Ubuntu, and Arch, `v4l2loopback` from RPM Fusion on Fedora).
 - **Tray icon:** works on KDE, Ubuntu, XFCE, and other desktops with StatusNotifierItem. Plain GNOME needs the
-  [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/).
-- **Second display:** needs GNOME 40 or later, or KDE Plasma 6.1 or later, on Wayland. On X11 it only works with a
-  spare VIRTUAL output.
-- **Your PC's mouse and keyboard on a Mac:** needs X11 for now. The Mac's mouse and keyboard on this PC work on
-  Wayland too.
-- **Shortcuts on Wayland:** Ctrl+Shift+V and Alt+Space use the global shortcuts portal where the desktop has it.
-  Otherwise, add a desktop shortcut that runs `dysklink --clipboard` or `dysklink --launcher`; DyskLink shows the
-  exact command.
-- **Window tidy:** X11 only, because Wayland doesn't let apps move other windows. On Wayland, DyskLink shows the
-  tiling shortcuts of GNOME or KDE instead.
-- **USB:** needs udev rules and the `plugdev` group, which DyskLink explains.
-- **Firewall:** if firewalld or ufw is on, allow DyskLink's port and mDNS. DyskLink shows the command.
+  [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without a tray,
+  closing the window quits DyskLink.
+- **Firewall:** if firewalld or ufw is on, allow TCP port 47821 and mDNS (UDP 5353). DyskLink shows the command.
+- **USB:** adb needs udev rules to see phones: install `android-sdk-platform-tools-common` (Debian, Ubuntu) or
+  `android-udev-rules` (Arch, Fedora), add yourself to the `plugdev` group, and log in again.
+- **Drag and drop:** works on X11. On Wayland, use Send files for now.
+- **No OpenGL:** if the window stays blank, run `SLINT_BACKEND=winit-software dysklink`.
 
 ## Privacy
-- Everything goes straight between your devices on the local network or over USB. There is no cloud, no account, and
-  no DyskLink server.
-- Devices pair with a 6-digit code shown on one and typed on the other, checked with a password-authenticated key
-  exchange, and then talk over TLS.
-- Phone data, the phone's screen, and control are off until you turn them on in the phone app. Commands and the
-  terminal are off until you turn them on for each phone.
-- DyskLink only reaches the internet to check GitHub for new versions, and for features you turn on: lyrics from
-  LRCLIB (off by default), prayer times and weather for the city you choose, and downloading `adb` from Google.
+- Everything goes straight between your devices on the local network. There is no cloud, no account, and no
+  DyskLink server.
+- DyskLink only reaches the internet to check GitHub for a newer version, once a day, and to download Android's
+  platform tools from Google when you click Download Android tools. To turn the update check off, add
+  `update.auto=false` to `settings.properties` in DyskLink's data folder.
+- Devices pair with a 6-digit code shown on the PC and typed on the phone, checked with a password-authenticated key
+  exchange (CPace), and then talk over TLS with a certificate on each side.
 
 ## Build from source
-You need JDK 17. The Android SDK isn't needed. Clone with the `android` submodule, which brings the shared `core/`:
+You need [Rust](https://rustup.rs) (stable). On Linux, also `libfontconfig1-dev`, `libxkbcommon-dev`, and
+`libasound2-dev` (Debian, Ubuntu) or `fontconfig-devel`, `libxkbcommon-devel`, and `alsa-lib-devel` (Fedora).
 
 ```bash
-git clone --recursive https://github.com/DyskLab/dysklink-desktop.git
+git clone https://github.com/DyskLab/dysklink-desktop.git
 cd dysklink-desktop
+cargo run                                  # on a Mac, also set DYSKLINK_PORT=47831 next to DyskLink for Mac
+cargo test
+cargo build --release                      # target/release/dysklink
+cargo run -- --snapshot shots              # PNGs of the window; DYSKLINK_SNAPSHOT_APPEARANCE=light or dark
+cargo run --no-default-features -- --headless   # no window: the protocol only, logging to the terminal
 ```
 
-In a clone made without `--recursive`, run `git submodule update --init` first.
+`scripts/interop-test.sh` runs the phone side, the Kotlin `core/` of
+[dysklink-android](https://github.com/DyskLab/dysklink-android), against this app over real TLS. It needs a
+dysklink-android checkout next to this one (or `DYSKLINK_ANDROID_DIR`) and JDK 17.
+`scripts/mac-sync-test.sh` (on a Mac) runs a debug build of
+[DyskLink for Mac](https://github.com/DyskLab/dysklink-mac) in its test mode and syncs this app with it: pairing,
+text and pictures both ways, a file, and ringing. It needs a dysklink-mac checkout next to this one (or
+`DYSKLINK_MAC_DIR`).
 
-```bash
-./gradlew :desktop:run                    # on a Mac, also set DYSKLINK_PORT=47831 next to DyskLink for Mac
-./gradlew :desktop:createDistributable    # desktop/build/compose/binaries/main/app/DyskLink
-./gradlew :desktop:packageMsi             # on Windows; packageExe for the setup .exe
-./gradlew :desktop:packageDeb             # on Linux; packageRpm for the .rpm
-./gradlew :core:test :desktop:test
-```
+GitHub Actions (`.github/workflows/desktop.yml`) runs the tests on Windows and Ubuntu, then builds the installers:
+the MSI with [WiX](https://wixtoolset.org) 4 from `packaging/windows/dysklink.wxs`, and the Linux packages with
+`cargo deb` and `cargo generate-rpm` from the metadata in `Cargo.toml`. They are uploaded as workflow artifacts and
+published by hand as releases here.
 
-`DYSKLINK_SNAPSHOTS=<folder> ./gradlew :desktop:test --tests '*SnapshotTest*'` renders PNGs of the screens and the
-island.
-
-Each installer can only be made on its own system, so GitHub Actions (`.github/workflows/desktop.yml`) runs the tests
-and then builds them on Windows and Ubuntu runners: `DyskLink-windows-x64.msi`, `DyskLink-windows-x64-setup.exe`,
-`DyskLink-linux-amd64.deb`, `DyskLink-linux-x86_64.rpm`, and `DyskLink-linux-x64.tar.gz`. The Windows build also
-bundles the DyskLink Camera webcam filter (built from [softcam](https://github.com/tshino/softcam)) and the
-[Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) used for the second display. A
-local build has neither driver. The installers are uploaded as workflow artifacts and published by hand as releases
-here.
-
-Discovery uses jmDNS with a host name of its own, so it works next to the Bonjour that Windows, macOS, and Avahi run.
-
-To build against a `core/` you are changing in a dysklink-android checkout, set `DYSKLINK_ANDROID_DIR` to that
-checkout. To take a newer `core/` for good, move the submodule forward and commit it:
-
-```bash
-git submodule update --remote android
-git add android
-```
-
-The tests that need a running Mac app are skipped here. `scripts/pc-sync-test.sh` in
-[dysklink-mac](https://github.com/DyskLab/dysklink-mac#tests) runs the computer side against the Mac app. All apps
-speak the protocol in [docs/PROTOCOL.md](https://github.com/DyskLab/dysklink-mac/blob/main/docs/PROTOCOL.md).
+The code is in `src/`: the protocol (`proto.rs`, `frames.rs`), pairing (`cpace.rs`, `pairing.rs`), TLS and
+connections (`net.rs`, `identity.rs`), the hub that serves phones (`hub.rs`, `transfers.rs`), and the window and
+tray (`app.rs`, `ui/app.slint`). All apps speak the protocol in
+[docs/PROTOCOL.md](https://github.com/DyskLab/dysklink-mac/blob/main/docs/PROTOCOL.md).
 
 ## Support
 DyskLink is free and open source under the [MIT License](LICENSE). If it helps you, you can

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DyskLink
+Comment=Your Android phone and your PC, working together
+Exec=dysklink
+Icon=dysklink
+Categories=Utility;Network;
+Terminal=false
+StartupWMClass=dysklink

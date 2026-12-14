@@ -1,0 +1,122 @@
+[package]
+name = "dysklink"
+version = "2.0.0"
+edition = "2021"
+description = "Your Android phone and your PC, working together"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "dysklink"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dysklink"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+log = "0.4"
+mdns-sd = "0.13"
+p12-keystore = "0.4"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_with = { version = "3", default-features = false, features = ["macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "fs", "signal"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+uuid = { version = "1", features = ["v4"] }
+
+# The window, the tray, the clipboard, and file pickers. Not needed by the protocol core or its tests.
+arboard = { version = "3", optional = true, features = ["wayland-data-control"] }
+notify-rust = { version = "4", optional = true }
+png = { version = "0.17", optional = true }
+# The beeping while a phone looks for this PC.
+rodio = { version = "0.23", optional = true, default-features = false, features = ["playback"] }
+# The daily update check against GitHub.
+ureq = { version = "3", optional = true }
+rfd = { version = "0.15", optional = true, default-features = false, features = ["xdg-portal", "tokio"] }
+# Pinned backends, so a build machine with Qt doesn't pick Qt: winit with OpenGL, and the software renderer for
+# machines without working OpenGL (SLINT_BACKEND=winit-software).
+slint = { version = "~1.19", optional = true, default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit", "renderer-femtovg", "renderer-software", "unstable-winit-030"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"], optional = true }
+unicode-normalization = "0.1.26"
+# Reading the QR code of an authenticator account from a picture.
+rqrr = { version = "0.9", optional = true }
+# Gallery thumbnails, and later the phone's screen and camera.
+jpeg-decoder = { version = "0.3.2", default-features = false, optional = true }
+# Local days for the tools (tasks, water) and dates in the window.
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+portable-pty = "0.9"
+# This PC's screen on a phone, as JPEG pictures.
+jpeg-encoder = "0.7"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# /dev/uinput, the way into the pointer and keys on Wayland desktops without the Remote Desktop portal.
+libc = "0.2"
+ksni = { version = "0.3", optional = true }
+# Control from a phone: XTEST on X11, the Remote Desktop portal on Wayland. This PC's screen: GetImage and RandR.
+x11rb = { version = "0.13", optional = true, features = ["xtest", "randr", "xinput"] }
+ashpd = { version = "0.11", optional = true, default-features = false, features = ["tokio"] }
+# The key of the authenticator's file, in the Secret Service.
+keyring = { version = "3", optional = true, default-features = false, features = ["async-secret-service", "tokio", "crypto-rust"] }
+
+[target.'cfg(windows)'.dependencies]
+# The Run key for starting at login.
+winreg = "0.55"
+# The key of the authenticator's file, in Credential Manager (DPAPI).
+keyring = { version = "3", optional = true, default-features = false, features = ["windows-native"] }
+# Control from a phone: SendInput. This PC's screen on a phone: GDI.
+windows-sys = { version = "0.59", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_StationsAndDesktops", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+# This PC's sound on a phone: WASAPI loopback. The version rodio already uses.
+cpal = { version = "0.18", optional = true }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+tray-icon = { version = "0.21", optional = true }
+
+[dev-dependencies]
+qrcode = { version = "0.14", default-features = false }
+
+[build-dependencies]
+slint-build = { version = "~1.19", optional = true }
+# The icon of DyskLink.exe. Only used when building for Windows.
+winresource = "0.1"
+
+[features]
+default = ["gui"]
+gui = ["dep:slint", "dep:slint-build", "dep:arboard", "dep:rfd", "dep:notify-rust", "dep:png", "dep:rodio", "dep:ureq", "dep:zip", "dep:jpeg-decoder", "dep:ksni", "dep:tray-icon", "dep:x11rb", "dep:ashpd", "dep:windows-sys", "dep:cpal", "dep:rqrr", "dep:keyring"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Linux packages: cargo deb, cargo generate-rpm. The name "dysklink" is the one of the 1.x packages, so these
+# install over them; /opt/dysklink/bin/DyskLink stays for start-at-login entries made by 1.x.
+[package.metadata.deb]
+name = "dysklink"
+maintainer = "DyskLab"
+section = "utils"
+depends = "$auto"
+extended-description = "Connects an Android phone with this PC over local Wi-Fi: pairing by code, the clipboard, and files. No cloud, no account."
+assets = [
+    ["target/release/dysklink", "usr/bin/", "755"],
+    ["packaging/linux/dysklink.desktop", "usr/share/applications/", "644"],
+    ["assets/icon-256.png", "usr/share/icons/hicolor/256x256/apps/dysklink.png", "644"],
+    ["packaging/linux/DyskLink", "opt/dysklink/bin/DyskLink", "755"],
+]
+
+[package.metadata.generate-rpm]
+name = "dysklink"
+summary = "Your Android phone and your PC, working together"
+assets = [
+    { source = "target/release/dysklink", dest = "/usr/bin/dysklink", mode = "755" },
+    { source = "packaging/linux/dysklink.desktop", dest = "/usr/share/applications/dysklink.desktop", mode = "644" },
+    { source = "assets/icon-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/dysklink.png", mode = "644" },
+    { source = "packaging/linux/DyskLink", dest = "/opt/dysklink/bin/DyskLink", mode = "755" },
+]
