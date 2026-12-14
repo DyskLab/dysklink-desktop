@@ -65,8 +65,9 @@ pub fn areas() -> Vec<Rect> {
         displays.sort_by_key(|d| !d.main);
         let mut areas: Vec<Rect> = displays.iter().map(|d| Rect::new(d.x, d.y, d.width, d.height)).collect();
         // The work area is for the whole desktop; on one screen it is the main display minus the panels.
+        let screens = areas.len();
         if let (Some(first), Some(wa)) = (areas.first_mut(), panel) {
-            if areas.len() <= 1 || first.contains((wa.x + 1, wa.y + 1)) {
+            if screens <= 1 || first.contains((wa.x + 1, wa.y + 1)) {
                 let (x, y) = (first.x.max(wa.x), first.y.max(wa.y));
                 let right = (first.x + first.w).min(wa.x + wa.w);
                 let bottom = (first.y + first.h).min(wa.y + wa.h);
@@ -134,7 +135,7 @@ mod win {
     use super::{Rect, Win};
     use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, RECT, TRUE};
     use windows_sys::Win32::Graphics::Gdi::{
-        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOF_PRIMARY,
+        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO,
     };
     use windows_sys::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -142,7 +143,7 @@ mod win {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
         GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, SetForegroundWindow, SetWindowPos, ShowWindow,
-        GWL_EXSTYLE, GW_OWNER, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE, WS_EX_TOOLWINDOW,
+        GWL_EXSTYLE, GW_OWNER, MONITORINFOF_PRIMARY, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE, WS_EX_TOOLWINDOW,
     };
 
     fn process_name(hwnd: HWND) -> String {

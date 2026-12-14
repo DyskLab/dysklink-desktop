@@ -128,7 +128,7 @@ impl Drop for Uinput {
 /// The key and whether Shift is held for a character on a US layout.
 fn char_key(c: char) -> Option<(u16, bool)> {
     const SHIFTED: &str = "!@#$%^&*()_+{}|:\"<>?~";
-    const BASE: &str = "1234567890-=[]\;',./`";
+    const BASE: &str = r"1234567890-=[]\;',./`";
     if c == ' ' {
         return Some((KEY_SPACE, false));
     }

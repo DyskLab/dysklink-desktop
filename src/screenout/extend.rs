@@ -196,9 +196,8 @@ mod linux {
             let _ = step(&["--output", &virt, "--off"]);
             return Err(FAILED.into());
         }
-        let inner = super::super::os::open().map_err(|e| {
+        let inner = super::super::os::open().inspect_err(|_| {
             let _ = step(&["--output", &virt, "--off"]);
-            e
         })?;
         log::info!("EXTEND_ADDED {virt} {name}");
         let remove = move || {

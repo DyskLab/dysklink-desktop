@@ -30,6 +30,7 @@ struct Session {
     /// Dropped once the shell ends: on Windows the output only ends when the pseudo console is closed.
     master: Mutex<Option<Box<dyn MasterPty + Send>>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
+    #[cfg_attr(windows, allow(dead_code))]
     pid: Option<u32>,
     input: Sender<Vec<u8>>,
     queued: Arc<AtomicUsize>,
