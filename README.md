@@ -21,12 +21,9 @@ It's a small native app with no runtime to install.
 **This is the Windows and Linux app. The phone app is [DyskLink for Android](https://github.com/DyskLab/dysklink-android).**
 You need both. Macs use [DyskLink for Mac](https://github.com/DyskLab/dysklink-mac).
 
-> **Version 2 is a rewrite in Rust and is still in progress.** So far it covers pairing, the clipboard, files,
-> notifications, finding the phone, the phone's messages, contacts, gallery, files, screen and camera, syncing with a
-> Mac, control of the PC from the phone, commands, the terminal, game keys, this PC's screen on the phone, this PC's
-> sound on the phone, the tools (Todo, water, Pomodoro), and one mouse and keyboard shared with a Mac. The other
-> features of version 1 (the island, the second display) are coming back one at a time. Until version 2 is released, the latest release is
-> version 1. Please report problems in [Issues](https://github.com/DyskLab/dysklink-desktop/issues).
+> **Version 2 is a rewrite in Rust, published first as a pre-release.** It passes its automated tests but has not yet
+> been tried on a real Windows or Linux computer. The latest full release is version 1. Please report problems in
+> [Issues](https://github.com/DyskLab/dysklink-desktop/issues).
 
 ## Download
 Get the installer for your system from [Releases](https://github.com/DyskLab/dysklink-desktop/releases/latest). You need:
@@ -94,6 +91,13 @@ settings, so phones paired before don't need the code again.
   once, at your click.
 - A tray icon: closing the window keeps DyskLink reachable. Start at login, in the tray.
 - When phones can't reach the PC because of the firewall or a Public network, DyskLink says what to change.
+- Clipboard history, a launcher, window tidying with saved layouts, a small island with the Pomodoro and the music,
+  keyboard lock, and "Stay active".
+- PC care: clear caches and old downloads, find duplicate files, and manage what starts at login. Files go to the
+  Recycle Bin or Trash, after you confirm.
+- The phone as a second display: on Linux through the desktop (GNOME 46+, KDE Plasma 6.1+, or an X11 virtual output);
+  on Windows with the Virtual Display Driver (experimental, off by default, installed from the app as administrator).
+- A tray menu whose parts you choose in Settings.
 - A daily check for a newer version. Download opens the installer for your system; nothing installs by itself.
 
 ## Windows notes
