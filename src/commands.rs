@@ -156,17 +156,26 @@ pub fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Result<()>
     }
 }
 
-/// The shell and the command line: `cmd.exe /c` on Windows, `/bin/sh -c` elsewhere.
-pub fn shell(line: &str, windows: bool) -> Vec<String> {
-    if windows {
-        let comspec = std::env::var("ComSpec")
-            .ok()
-            .filter(|c| !c.trim().is_empty())
-            .unwrap_or_else(|| "cmd.exe".into());
-        vec![comspec, "/c".into(), line.into()]
-    } else {
-        vec!["/bin/sh".into(), "-c".into(), line.into()]
-    }
+/// The shell with the command line: `cmd.exe /c` on Windows, `/bin/sh -c` elsewhere.
+#[cfg(windows)]
+fn shell(line: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    let comspec = std::env::var("ComSpec")
+        .ok()
+        .filter(|c| !c.trim().is_empty())
+        .unwrap_or_else(|| "cmd.exe".into());
+    let mut process = Command::new(comspec);
+    // Raw, as cmd doesn't know the \" that an ordinary argument gets for each quote in it. With /s it takes off just
+    // the outer quotes and runs the rest as it was typed.
+    process.arg("/s").arg("/c").raw_arg(format!("\"{line}\""));
+    process
+}
+
+#[cfg(not(windows))]
+fn shell(line: &str) -> Command {
+    let mut process = Command::new("/bin/sh");
+    process.arg("-c").arg(line);
+    process
 }
 
 /// The last [max] bytes of [bytes], as text, not starting in the middle of a character.
@@ -181,7 +190,6 @@ pub fn tail_text(bytes: &[u8], max: usize) -> String {
 
 /// Runs [command] and waits for it, at most [timeout].
 pub fn run(command: &SavedCommand, timeout: Duration) -> CommandResult {
-    let argv = shell(&command.command, cfg!(windows));
     let result = |exit_code, output: String| CommandResult {
         id: command.id.clone(),
         exit_code,
@@ -193,9 +201,8 @@ pub fn run(command: &SavedCommand, timeout: Duration) -> CommandResult {
     let Ok(writer2) = writer.try_clone() else {
         return result(NOT_RUN, "The shell couldn't be started.".into());
     };
-    let mut process = Command::new(&argv[0]);
+    let mut process = shell(&command.command);
     process
-        .args(&argv[1..])
         .stdin(Stdio::null())
         .stdout(writer)
         .stderr(writer2);
@@ -332,6 +339,24 @@ mod tests {
     fn tail_cuts_at_a_character() {
         assert_eq!(tail_text("héllo".as_bytes(), 4), "llo");
         assert_eq!(tail_text(b"abc", 10), "abc");
+    }
+
+    /// Quotes reach cmd as they were typed: around a program's path, around an argument, or both.
+    #[cfg(windows)]
+    #[test]
+    fn quotes_reach_cmd() {
+        let run = |line: &str| {
+            let done = run(&SavedCommand { id: "c".into(), name: "c".into(), command: line.into() }, TIMEOUT);
+            (done.exit_code, done.output.trim_end().to_string())
+        };
+        assert_eq!(run("echo \"a b\""), (0, "\"a b\"".into()));
+        let folder = std::env::temp_dir().join(format!("dysk link {}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let script = folder.join("say it.cmd");
+        std::fs::write(&script, "@echo off\r\necho got %~1\r\nexit /b 4\r\n").unwrap();
+        assert_eq!(run(&format!("\"{}\" \"x y\"", script.display())), (4, "got x y".into()));
+        assert_eq!(run("echo one& exit 3"), (3, "one".into()));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[cfg(unix)]

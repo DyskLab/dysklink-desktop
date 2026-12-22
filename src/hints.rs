@@ -196,6 +196,29 @@ pub fn screen_out(refusal: Option<&str>, on_path: &dyn Fn(&str) -> bool) -> Vec<
     vec![hint]
 }
 
+/// Under "Let phones see this screen", on X11: the phone as a second display needs `xrandr` and `cvt`.
+pub fn second_display(tools_missing: bool, on_path: &dyn Fn(&str) -> bool) -> Vec<HintData> {
+    if !tools_missing {
+        return Vec::new();
+    }
+    // dnf and zypper find a package by the program in it, whatever it's called in that version.
+    let packages = if on_path("apt") {
+        "x11-xserver-utils xcvt"
+    } else if on_path("pacman") {
+        "xorg-xrandr libxcvt"
+    } else {
+        "/usr/bin/xrandr /usr/bin/cvt"
+    };
+    vec![HintData {
+        title: "A phone can't be a second display yet".into(),
+        body: "On X11 that needs xrandr and cvt, and a graphics driver with a virtual output. Install them, then come back \
+               to this window."
+            .into(),
+        command: install_command(on_path, packages).unwrap_or_default(),
+        ..Default::default()
+    }]
+}
+
 /// Under "Let phones hear this PC": Linux records what plays with `parec` or `pw-record`; neither installed is said
 /// with the command that installs one.
 pub fn sound_out(linux: bool, on_path: &dyn Fn(&str) -> bool) -> Vec<HintData> {
@@ -484,6 +507,16 @@ mod tests {
         );
         assert!(crate::soundout::missing(&apt)
             .ends_with("Install it on the PC: sudo apt install pulseaudio-utils"));
+    }
+
+    #[test]
+    fn second_display_names_its_tools() {
+        assert!(second_display(false, &|_| true).is_empty());
+        let command = |tool: &'static str| second_display(true, &move |n: &str| n == tool)[0].command.clone();
+        assert_eq!(command("apt"), "sudo apt install x11-xserver-utils xcvt");
+        assert_eq!(command("pacman"), "sudo pacman -S xorg-xrandr libxcvt");
+        assert_eq!(command("dnf"), "sudo dnf install /usr/bin/xrandr /usr/bin/cvt");
+        assert_eq!(command("none"), "");
     }
 
     #[test]

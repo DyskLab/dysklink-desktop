@@ -134,8 +134,8 @@ mod windows {
         Some(PathBuf::from(std::env::var_os("APPDATA")?).join(r"Microsoft\Windows\Start Menu\Programs\Startup"))
     }
 
-    fn marked(kind: &str, name: &str) -> bool {
-        let value = RegKey::predef(HKEY_CURRENT_USER)
+    fn marked(hive: winreg::HKEY, kind: &str, name: &str) -> bool {
+        let value = RegKey::predef(hive)
             .open_subkey(format!(r"{APPROVED}\{kind}"))
             .and_then(|k| k.get_raw_value(name))
             .ok();
@@ -159,7 +159,7 @@ mod windows {
         let mut entries: Vec<Entry> = run_values(HKEY_CURRENT_USER, RUN)
             .into_iter()
             .filter(|(name, _)| name != "DyskLink")
-            .map(|(name, command)| Entry { on: marked("Run", &name), source: Source::Run(name.clone()), name, command })
+            .map(|(name, command)| Entry { on: marked(HKEY_CURRENT_USER, "Run", &name), source: Source::Run(name.clone()), name, command })
             .collect();
         for file in folder().and_then(|f| std::fs::read_dir(f).ok()).into_iter().flatten().flatten() {
             let name = file.file_name().to_string_lossy().into_owned();
@@ -169,13 +169,14 @@ mod windows {
             entries.push(Entry {
                 name: file.path().file_stem().unwrap_or_default().to_string_lossy().into_owned(),
                 command: file.path().display().to_string(),
-                on: marked("StartupFolder", &name),
+                on: marked(HKEY_CURRENT_USER, "StartupFolder", &name),
                 source: Source::Folder(name),
             });
         }
-        for path in [RUN, r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"] {
+        // Task Manager keeps the marks of 32-bit programs under a name of their own.
+        for (path, kind) in [(RUN, "Run"), (r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Run32")] {
             for (name, command) in run_values(HKEY_LOCAL_MACHINE, path) {
-                entries.push(Entry { name, command, on: true, source: Source::Machine });
+                entries.push(Entry { on: marked(HKEY_LOCAL_MACHINE, kind, &name), name, command, source: Source::Machine });
             }
         }
         entries

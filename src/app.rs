@@ -125,6 +125,7 @@ impl Ui {
         let screen_hints: Vec<Hint> = if self.screen_out_on() {
             hints::screen_out(screenout::os::refusal().as_deref(), &hints::on_path)
                 .iter()
+                .chain(&hints::second_display(screenout::extend::tools_missing(), &hints::on_path))
                 .map(hint_row)
                 .collect()
         } else {
@@ -1925,6 +1926,14 @@ pub fn run() -> Result<()> {
                     u.control_changed();
                     if let Some(w) = u.window.upgrade() {
                         vddui::refresh(&w);
+                    }
+                    // xrandr and cvt installed meanwhile: connected phones hear that a second display works now.
+                    static LACKED_TOOLS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+                    let lacks = screenout::extend::tools_missing();
+                    if LACKED_TOOLS.swap(lacks, std::sync::atomic::Ordering::SeqCst) && !lacks {
+                        if let Some(hub) = u.hub() {
+                            hub.hello_changed();
+                        }
                     }
                     if let Some(bridge) = u.usb.get() {
                         bridge.poll_soon();

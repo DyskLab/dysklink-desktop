@@ -106,6 +106,17 @@ $certs.Import([System.IO.File]::ReadAllBytes($cat))
 $store = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher', 'LocalMachine')
 $store.Open('ReadWrite')";
 
+/// Runs nefconw.exe with [args] (PowerShell expressions) and leaves its exit code in `$code`. It's a windowed program,
+/// which `&` doesn't wait for. 3010 is done, with a restart asked for.
+fn nefcon(args: &[&str]) -> String {
+    let args = args.iter().map(|a| format!("('\"' + {a} + '\"')")).collect::<Vec<_>>().join(", ");
+    format!(
+        "$p = Start-Process -FilePath (Join-Path $src 'nefconw.exe') -ArgumentList {args} -Wait -PassThru\n\
+         $code = $p.ExitCode\n\
+         if ($code -eq 3010) {{ $code = 0 }}"
+    )
+}
+
 /// The script run as administrator: the driver project's own silent-install steps, from the bundled files.
 pub fn install_script(dir: &str, sid: Option<&str>) -> String {
     let mut lines = vec![
@@ -128,10 +139,8 @@ pub fn install_script(dir: &str, sid: Option<&str>) -> String {
     if let Some(sid) = sid.filter(valid) {
         lines.push(format!("& icacls $conf /grant '*{sid}:(OI)(CI)M' | Out-Null"));
     }
-    lines.push(format!(
-        "& (Join-Path $src 'nefconw.exe') install (Join-Path $driver 'MttVDD.inf') '{HARDWARE_ID}'"
-    ));
-    lines.push("exit $LASTEXITCODE".to_string());
+    lines.push(nefcon(&["'install'", "(Join-Path $driver 'MttVDD.inf')", &format!("'{HARDWARE_ID}'")]));
+    lines.push("exit $code".to_string());
     lines.join("\n") + "\n"
 }
 
@@ -139,8 +148,13 @@ pub fn remove_script(dir: &str) -> String {
     [
         format!("$src = {}", quote(dir)),
         "$driver = Join-Path $src 'VirtualDisplayDriver'".to_string(),
-        format!("& (Join-Path $src 'nefconw.exe') --remove-device-node --hardware-id '{HARDWARE_ID}' --class-guid '{DISPLAY_CLASS}'"),
-        "$code = $LASTEXITCODE".to_string(),
+        nefcon(&[
+            "'--remove-device-node'",
+            "'--hardware-id'",
+            &format!("'{HARDWARE_ID}'"),
+            "'--class-guid'",
+            &format!("'{DISPLAY_CLASS}'"),
+        ]),
         CERTS.to_string(),
         "foreach ($c in $certs) { $store.Remove($c) }".to_string(),
         "$store.Close()".to_string(),
@@ -444,6 +458,11 @@ mod tests {
         assert!(script.contains("*S-1-5-21-1:(OI)(CI)M"));
         assert!(!install_script("x", Some("S-1-5'; calc; '")).contains("icacls"));
         assert!(remove_script("x").contains(DISPLAY_CLASS));
+        // Both wait for the installer and answer with its result.
+        for script in [script, remove_script("x")] {
+            assert!(script.contains("-Wait -PassThru\n$code = $p.ExitCode\n"), "{script}");
+            assert!(script.ends_with("exit $code\n") && !script.contains("LASTEXITCODE"));
+        }
     }
 
     #[derive(Default)]

@@ -44,7 +44,7 @@ pub fn looks_like_password(text: &str) -> bool {
     if value.contains("://") || value.starts_with('/') || value.starts_with("~/") || value.starts_with("www.") {
         return false;
     }
-    if is_email(value) || is_uuid(value) {
+    if is_windows_path(value) || is_email(value) || is_uuid(value) {
         return false;
     }
     let classes = [
@@ -54,6 +54,14 @@ pub fn looks_like_password(text: &str) -> bool {
         value.chars().any(|c| !c.is_alphanumeric()),
     ];
     classes.iter().filter(|c| **c).count() >= 3
+}
+
+/// `C:\Users\...`, `C:/Users/...`, or `\\server\share`.
+fn is_windows_path(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let drive = bytes.len() > 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && matches!(bytes[2], b'\\' | b'/');
+    let share = value.strip_prefix(r"\\").is_some_and(|rest| rest.split_once('\\').is_some_and(|(server, _)| !server.is_empty()));
+    drive || share
 }
 
 fn is_email(value: &str) -> bool {
@@ -205,6 +213,11 @@ mod tests {
         assert!(!looks_like_password("https://example.com/Path?x=1&Y=2"));
         assert!(!looks_like_password("you@example.com"));
         assert!(!looks_like_password("/usr/local/Bin2"));
+        assert!(!looks_like_password(r"C:\Users\Budi\laporan.pdf"));
+        assert!(!looks_like_password("D:/Foto/IMG_2041.jpg"));
+        assert!(!looks_like_password(r"\\nas\Foto\IMG_2041.jpg"));
+        assert!(looks_like_password(r"C:aB3$kLmN9"));
+        assert!(looks_like_password(r"\\aB3$kLmN9"));
         assert!(!looks_like_password("123e4567-e89b-12d3-a456-426614174000"));
         assert!(!looks_like_password("justlowercaseword"));
     }

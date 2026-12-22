@@ -254,7 +254,10 @@ pub fn scan(places: &Places, now: SystemTime, stop: &AtomicBool) -> Vec<(Group, 
     }
 
     let listed: HashSet<&PathBuf> = installers.iter().chain(&old).map(|i: &Item| &i.path).collect();
-    let large = large_files(&places.home, LARGE_FILE, stop).into_iter().filter(|i| !listed.contains(&i.path)).collect();
+    let large = large_files(&places.home, LARGE_FILE, stop).into_iter()
+        // A file in a folder that's already listed would count twice.
+        .filter(|i| !i.path.ancestors().any(|p| listed.iter().any(|l| l.as_path() == p)))
+        .collect();
 
     [
         (Group::Caches, caches),

@@ -19,6 +19,10 @@ pub const CHUNK_BYTES: usize = 64 * 1024;
 const MAX_HISTORY: usize = 500;
 const PROGRESS_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 const MAX_NAME_LENGTH: usize = 200;
+/// Linux allows 255 bytes in a name; this leaves room for "_" and " (12)".
+const MAX_NAME_BYTES: usize = 240;
+/// A longer "extension" is just a dot in the name.
+const MAX_EXTENSION_BYTES: usize = 20;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -56,12 +60,28 @@ pub fn sanitize(raw: Option<&str>) -> String {
         .filter(|c| !c.is_control() && !"<>:\"|?*".contains(*c))
         .collect();
     let clean = clean.trim().trim_start_matches('.');
-    let clean: String = clean.chars().take(MAX_NAME_LENGTH).collect();
     if clean.is_empty() {
         "file".to_string()
     } else {
-        clean
+        shorten(clean)
     }
+}
+
+/// A name that fits every file system, cut before its extension.
+fn shorten(name: &str) -> String {
+    if name.chars().count() <= MAX_NAME_LENGTH && name.len() <= MAX_NAME_BYTES {
+        return name.to_string();
+    }
+    let extension = name.rfind('.').map(|i| &name[i..]).filter(|e| e.len() <= MAX_EXTENSION_BYTES).unwrap_or_default();
+    let mut out = String::new();
+    let most = MAX_NAME_LENGTH - extension.chars().count();
+    for c in name[..name.len() - extension.len()].chars().take(most) {
+        if out.len() + c.len_utf8() + extension.len() > MAX_NAME_BYTES {
+            break;
+        }
+        out.push(c);
+    }
+    out.trim_end().to_string() + extension
 }
 
 /// Windows can't create files named CON, NUL.txt, COM1.jpg, and so on, so those get a "_" in front. Done everywhere,
@@ -742,6 +762,12 @@ mod tests {
         assert_eq!(sanitize(Some("a<b>:c?.txt")), "abc.txt");
         assert_eq!(sanitize(Some("")), "file");
         assert_eq!(sanitize(None), "file");
+        // Long names keep their extension and fit in Linux's 255 bytes.
+        let long = sanitize(Some(&("\u{5831}".repeat(120) + ".pdf")));
+        assert!(long.ends_with("\u{5831}.pdf") && long.len() <= MAX_NAME_BYTES, "{} bytes", long.len());
+        let ascii = sanitize(Some(&("a".repeat(300) + ".txt")));
+        assert_eq!((ascii.len(), ascii.ends_with("a.txt")), (MAX_NAME_LENGTH, true));
+        assert_eq!(sanitize(Some(&"b".repeat(300))).len(), MAX_NAME_LENGTH);
         assert_eq!(windows_safe("CON.txt"), "_CON.txt");
         assert_eq!(windows_safe("com1"), "_com1");
         assert_eq!(windows_safe("COM10.txt"), "COM10.txt");

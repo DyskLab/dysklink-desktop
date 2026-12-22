@@ -12,7 +12,7 @@ pub mod vdd;
 use crate::net::Connection;
 use crate::proto::{b64_encode, msg, DisplayChoice, Envelope, ScreenInfo};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// The picture's long side, as the Mac's H.264 for this screen.
@@ -20,6 +20,8 @@ pub const MAX_LONG_SIDE: u32 = 1600;
 /// Still fits in a 1 MiB frame as base64. Bigger pictures are dropped and the quality goes down.
 pub const MAX_BYTES: usize = 760 * 1024;
 pub const FORMAT: &str = "jpeg";
+/// How long a second display may take to be removed before the next one is added.
+pub const RELEASE_WAIT: Duration = Duration::from_secs(5);
 
 pub const TURNED_OFF: &str = "Turn on \"Let phones see this screen\" in DyskLink on the PC first.";
 pub const WAYLAND_REFUSAL: &str =
@@ -379,6 +381,8 @@ struct Shared {
     on_ended: Mutex<Option<OnEnded>>,
     queue: Mutex<Option<tokio::sync::mpsc::Sender<Vec<u8>>>>,
     clock: Instant,
+    /// Set once the source is gone, and with it a monitor it had added.
+    released: (Mutex<bool>, Condvar),
 }
 
 impl Shared {
@@ -432,6 +436,7 @@ impl ScreenSender {
             on_ended: Mutex::new(Some(Box::new(on_ended))),
             queue: Mutex::new(Some(queue)),
             clock: Instant::now(),
+            released: Default::default(),
         });
         let writer = shared.clone();
         let out = link.clone();
@@ -454,11 +459,16 @@ impl ScreenSender {
         let capture = shared.clone();
         let spawned = std::thread::Builder::new()
             .name("dysk-screen-out".into())
-            .spawn(move || run(&capture, source, &link, &runtime));
+            .spawn(move || {
+                run(&capture, source, &link, &runtime);
+                *capture.released.0.lock().unwrap() = true;
+                capture.released.1.notify_all();
+            });
         if let Err(error) = spawned {
             // Not ended through on_ended, which may need locks the caller holds: is_running() says it.
             log::warn!("SCREEN_OUT no thread: {error}");
             shared.halt();
+            *shared.released.0.lock().unwrap() = true;
         }
         Arc::new(ScreenSender { shared })
     }
@@ -488,6 +498,12 @@ impl ScreenSender {
     pub fn stop(&self) {
         self.shared.on_ended.lock().unwrap().take();
         self.shared.halt();
+    }
+
+    /// After [stop]: waits until the source is let go, at most [most]. False when it still wasn't.
+    pub fn wait_released(&self, most: Duration) -> bool {
+        let released = self.shared.released.0.lock().unwrap();
+        *self.shared.released.1.wait_timeout_while(released, most, |done| !*done).unwrap().0
     }
 
     /// Pictures queued for the phone, and grabs skipped because nothing had changed.

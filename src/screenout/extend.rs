@@ -9,6 +9,8 @@ use super::{Display, Picture, ScreenSource};
 pub const ODD_SIZE: &str = "The phone asked for a display size this PC can't make.";
 pub const FAILED: &str = "This PC couldn't add the extra display.";
 pub const NO_WAY: &str = "This PC can't add a display for the phone: its graphics driver has no virtual output.";
+/// X11: `xrandr` or `cvt` isn't installed; the window says how to get them.
+pub const NO_TOOLS: &str = "This PC needs xrandr and cvt to add a display. DyskLink on the PC says how to install them.";
 
 const MIN_SHORT: f64 = 450.0;
 const MIN_LARGE_SHORT: f64 = 360.0;
@@ -51,6 +53,18 @@ pub fn refusal() -> Option<String> {
     #[cfg(not(all(any(windows, target_os = "linux"), feature = "gui")))]
     {
         Some(NO_WAY.into())
+    }
+}
+
+/// X11: the tools a second display needs aren't installed, and it may work with them.
+pub fn tools_missing() -> bool {
+    #[cfg(all(target_os = "linux", feature = "gui"))]
+    {
+        linux::tools_missing()
+    }
+    #[cfg(not(all(target_os = "linux", feature = "gui")))]
+    {
+        false
     }
 }
 
@@ -172,11 +186,28 @@ mod linux {
         if std::env::var_os("DISPLAY").is_none() {
             return Some(NO_WAY.into());
         }
-        let query = run("xrandr", &["--query"])?;
-        if choose(&query).is_none() {
+        if tools_missing() {
+            return Some(NO_TOOLS.into());
+        }
+        if !virtual_output() {
             return Some(NO_WAY.into());
         }
         None
+    }
+
+    fn virtual_output() -> bool {
+        run("xrandr", &["--query"]).is_some_and(|query| choose(&query).is_some())
+    }
+
+    /// Cheap enough for each refresh of the window: without `xrandr` it can't tell whether the driver has a virtual
+    /// output, and without `cvt` alone it asks once.
+    pub fn tools_missing() -> bool {
+        use crate::hints::on_path;
+        static VIRTUAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if is_wayland() || std::env::var_os("DISPLAY").is_none() {
+            return false;
+        }
+        !on_path("xrandr") || (!on_path("cvt") && *VIRTUAL.get_or_init(virtual_output))
     }
 
     pub fn open(width: i32, height: i32) -> Result<Box<dyn ScreenSource>, String> {

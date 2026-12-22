@@ -176,6 +176,8 @@ struct SoundShare {
 struct ScreenShare {
     phone: String,
     serial: u64,
+    /// The phone is a second display, not a view of a display that was already here.
+    extend: bool,
     sender: Arc<crate::screenout::ScreenSender>,
 }
 
@@ -892,8 +894,10 @@ impl Hub {
     /// "Let <phone> run commands". The phone gets its list again at once.
     pub fn allow_commands(&self, phone_id: &str, on: bool) {
         {
+            // Asked before the list is locked: pairing reads that list with the state locked.
+            let on = on && self.is_paired(phone_id);
             let mut phones = self.command_phones.lock().unwrap();
-            if on && self.is_paired(phone_id) {
+            if on {
                 phones.insert(phone_id.to_string());
             } else {
                 phones.remove(phone_id);
@@ -917,8 +921,9 @@ impl Hub {
     /// "Let <phone> open a terminal". Turning it off ends that phone's terminals.
     pub fn allow_terminal(&self, phone_id: &str, on: bool) {
         {
+            let paired = on && self.is_paired(phone_id);
             let mut phones = self.terminal_phones.lock().unwrap();
-            if on && self.is_paired(phone_id) {
+            if paired {
                 phones.insert(phone_id.to_string());
             } else {
                 phones.remove(phone_id);
@@ -1056,8 +1061,8 @@ impl Hub {
         self.remote_on.load(Ordering::SeqCst) && self.computers_enabled()
     }
 
-    /// Whether this PC can send its own input to a Mac, for the hello's caps (from the next connection on).
-    /// Says hello again to everyone connected, after what this PC can do changed (`pc-display`).
+    /// Says hello again to everyone connected, after what this PC can do changed. Phones take only `pc-display` from
+    /// it (since 1.7.1; older ones see the change when they connect again).
     pub fn hello_changed(&self) {
         let connections: Vec<Arc<Connection>> = self.state.lock().unwrap().connections.values().cloned().collect();
         for connection in connections {
@@ -1066,6 +1071,7 @@ impl Hub {
         }
     }
 
+    /// Whether this PC can send its own input to a Mac, for the hello's caps (from the next connection on).
     pub fn set_source_cap(&self, on: bool) {
         self.source_cap.store(on, Ordering::SeqCst);
     }
@@ -1334,6 +1340,21 @@ impl Hub {
         }
     }
 
+    /// Ends what's shown now, for [id] to show something else; another phone is told. An added monitor is off when this
+    /// returns: the driver has just one, so the old size going later would take the new one with it.
+    fn screen_taken_over(&self, id: &str) {
+        let Some(before) = self.screen.lock().unwrap().take() else { return };
+        before.sender.stop();
+        if before.extend && !before.sender.wait_released(crate::screenout::RELEASE_WAIT) {
+            log::warn!("EXTEND the monitor is still there");
+        }
+        if before.phone != id {
+            let mut stopped = Envelope::new(msg::MACSCREEN_STOPPED);
+            stopped.error = Some(crate::screenout::ANOTHER_PHONE.into());
+            self.post_to(&before.phone, &stopped);
+        }
+    }
+
     /// `macscreen.start`: one phone at a time sees this PC's screen; a second one takes over. Asked again by the same
     /// phone (it came back, or picked another display), the picture starts over on the display it asked for.
     fn screen_start(self: &Arc<Self>, connection: &Arc<Connection>, envelope: &Envelope) {
@@ -1367,27 +1388,28 @@ impl Hub {
             let Some((w, h)) = wanted else {
                 return refuse(crate::screenout::extend::ODD_SIZE);
             };
-            // The same size asked again by the phone showing it just says the size again below; another size
-            // removes the monitor (its source drops) and adds a new one.
-            let same = self.screen.lock().unwrap().as_ref().is_some_and(|s| {
-                s.phone == id && s.serial == connection.serial && s.sender.is_running() && {
+            // The same size asked again by the phone showing it just says the size again; another size removes the
+            // monitor (its source drops) and adds a new one.
+            if let Some(share) = self.screen.lock().unwrap().as_ref().filter(|s| {
+                s.extend && s.phone == id && s.serial == connection.serial && s.sender.is_running() && {
                     let d = s.sender.display();
                     d.width == w && d.height == h
                 }
-            });
-            if !same {
-                let before = self.screen.lock().unwrap().take();
-                if let Some(before) = before {
-                    before.sender.stop();
-                    drop(before);
-                }
-                extend_source = Some(match self.events.extend_source(w, h) {
-                    Ok(source) => source,
-                    Err(why) => return refuse(&why),
-                });
+            }) {
+                share.sender.show(share.sender.display());
+                return;
             }
+            self.screen_taken_over(&id);
+            extend_source = Some(match self.events.extend_source(w, h) {
+                Ok(source) => source,
+                Err(why) => return refuse(&why),
+            });
         }
-        {
+        if extend.is_none() {
+            // From second display to viewing: the added monitor goes first, so it's not among the displays.
+            if self.screen.lock().unwrap().as_ref().is_some_and(|s| s.extend) {
+                self.screen_taken_over(&id);
+            }
             let screen = self.screen.lock().unwrap();
             if let Some(share) = screen
                 .as_ref()
@@ -1416,15 +1438,7 @@ impl Hub {
         let Some(display) = crate::screenout::pick(&source.displays(), envelope.display_id) else {
             return refuse(crate::screenout::NO_DISPLAY);
         };
-        let before = self.screen.lock().unwrap().take();
-        if let Some(before) = before {
-            before.sender.stop();
-            if before.phone != id {
-                let mut stopped = Envelope::new(msg::MACSCREEN_STOPPED);
-                stopped.error = Some(crate::screenout::ANOTHER_PHONE.into());
-                self.post_to(&before.phone, &stopped);
-            }
-        }
+        self.screen_taken_over(&id);
         log::info!(
             "SCREEN_OUT_STARTED {} {}x{} {}",
             net::short(&id),
@@ -1468,6 +1482,7 @@ impl Hub {
         *screen = Some(ScreenShare {
             phone: id.clone(),
             serial: connection.serial,
+            extend: extend.is_some(),
             sender,
         });
         drop(screen);
@@ -1537,14 +1552,15 @@ impl Hub {
             }
             msg::UNPAIR => {
                 let mut state = self.state.lock().unwrap();
-                if state
+                let removed = state
                     .connections
                     .get(id)
                     .is_some_and(|c| c.serial == connection.serial)
-                {
-                    self.remove_record(&mut state, id);
-                }
+                    && self.remove_record(&mut state, id);
                 drop(state);
+                if removed {
+                    self.record_removed(id);
+                }
                 self.events.changed();
                 return;
             }
@@ -1803,6 +1819,7 @@ impl Hub {
         if let Some(old) = &replaced {
             old.close();
         }
+        let mut removed = false;
         if state.records.contains_key(&id) {
             if hello.paired {
                 state.records.insert(
@@ -1816,11 +1833,14 @@ impl Hub {
                 self.save_records(&state);
             } else {
                 // The phone forgot this computer, so this computer forgets it too.
-                self.remove_record(&mut state, &id);
+                removed = self.remove_record(&mut state, &id);
             }
         }
         let paired = state.records.contains_key(&id);
         drop(state);
+        if removed {
+            self.record_removed(&id);
+        }
         if replaced.is_some() {
             self.transfers.disconnected(&id);
         }
@@ -1839,20 +1859,12 @@ impl Hub {
         self.events.changed();
     }
 
-    fn remove_record(&self, state: &mut State, id: &str) {
-        if state.records.remove(id).is_some() {
+    /// Forgets a device; true when it was paired. The caller then lets go of [state] and calls [Self::record_removed].
+    #[must_use]
+    fn remove_record(&self, state: &mut State, id: &str) -> bool {
+        let removed = state.records.remove(id).is_some();
+        if removed {
             self.save_records(state);
-            self.command_phones.lock().unwrap().remove(id);
-            self.terminal_phones.lock().unwrap().remove(id);
-            if let Some(terminals) = self.terminals.get() {
-                terminals.end(Some(id), None, None);
-            }
-            self.screen_gone(id);
-            self.sound_gone(id);
-            self.phone_sound_gone(id);
-            self.events.remote_gone(id);
-            self.totp.forget(id);
-            self.events.unpaired(id);
         }
         state.infos.remove(id);
         state.ringing.remove(id);
@@ -1864,6 +1876,23 @@ impl Hub {
         state.last_calls.remove(id);
         state.usage.remove(id);
         drop_phone_data(state, id);
+        removed
+    }
+
+    /// Ends what an unpaired device had open here. Never with the state locked: the window reads the hub again as
+    /// soon as it hears that something changed, on this same thread.
+    fn record_removed(&self, id: &str) {
+        self.command_phones.lock().unwrap().remove(id);
+        self.terminal_phones.lock().unwrap().remove(id);
+        if let Some(terminals) = self.terminals.get() {
+            terminals.end(Some(id), None, None);
+        }
+        self.screen_gone(id);
+        self.sound_gone(id);
+        self.phone_sound_gone(id);
+        self.events.remote_gone(id);
+        self.totp.forget(id);
+        self.events.unpaired(id);
     }
 
     // Pairing: the phone asks, this computer shows a code, and the phone sends proof that it was typed.
@@ -2399,8 +2428,11 @@ impl Hub {
         if let Some(connection) = state.connections.get(phone_id) {
             connection.post(&Envelope::new(msg::UNPAIR));
         }
-        self.remove_record(&mut state, phone_id);
+        let removed = self.remove_record(&mut state, phone_id);
         drop(state);
+        if removed {
+            self.record_removed(phone_id);
+        }
         self.events.changed();
     }
 

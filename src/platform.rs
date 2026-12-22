@@ -151,10 +151,16 @@ pub fn model() -> String {
 
 /// Windows 11 still reports 10 in its version number; build 22000 and later is 11.
 fn windows_name() -> Option<String> {
-    let output = std::process::Command::new("cmd")
-        .args(["/c", "ver"])
-        .output()
-        .ok()?;
+    let mut command = std::process::Command::new("cmd");
+    command.args(["/c", "ver"]);
+    #[cfg(windows)]
+    {
+        // Without a console window, which would flash up as DyskLink starts.
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = command.output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
     let version = text.split("Version ").nth(1)?.trim().trim_end_matches(']');
     let build: u32 = version.split('.').nth(2)?.parse().ok()?;
@@ -184,11 +190,16 @@ pub fn open(path: &Path) {
 
 /// Shows a file in its folder.
 pub fn reveal(path: &Path) {
-    if is_windows() {
+    #[cfg(windows)]
+    {
+        // Explorer wants the quotes around the path alone; an ordinary argument would get them around "/select," too.
+        use std::os::windows::process::CommandExt;
         let _ = std::process::Command::new("explorer")
-            .arg(format!("/select,{}", path.display()))
+            .raw_arg(format!("/select,\"{}\"", path.display()))
             .spawn();
-    } else if let Some(parent) = path.parent() {
+    }
+    #[cfg(not(windows))]
+    if let Some(parent) = path.parent() {
         open(parent);
     }
 }
